@@ -127,6 +127,9 @@ func runSearch(cmd *cobra.Command, args []string) error {
 	if maxPagesSet && maxPagesFlag < 1 {
 		return &clierrors.UsageError{Message: "--max-pages must be at least 1"}
 	}
+	if err := applyMarkdownFlag(p); err != nil {
+		return err
+	}
 	raw := false
 	if o, ok := p["output"]; ok {
 		if raw, err = checkOutput(o); err != nil {
@@ -171,7 +174,7 @@ func runSearch(cmd *cobra.Command, args []string) error {
 	if apiKey == "" {
 		err = explainMissingKey(err)
 	}
-	return err
+	return explainBadParams(err, p["engine"])
 }
 
 // sendSearch sends p to /search.json and prints the answer, with label on the
@@ -199,6 +202,19 @@ func sendSearch(cmd *cobra.Command, client *api.Client, p map[string]string, lab
 	return handleOutput(cmd, result, searchHint(p))
 }
 
+// applyMarkdownFlag sets output=md when --md is passed, refusing a conflicting
+// output= parameter before any request is sent.
+func applyMarkdownFlag(p map[string]string) error {
+	if !mdFlag {
+		return nil
+	}
+	if o, ok := p["output"]; ok && !strings.EqualFold(o, "md") {
+		return &clierrors.UsageError{Message: "Use either --md or output=" + o + ", not both"}
+	}
+	p["output"] = "md"
+	return nil
+}
+
 // explainMissingKey adds to a 401 for a search sent without a key how to give
 // one, keeping the API's message, type and status.
 func explainMissingKey(err error) error {
@@ -208,6 +224,23 @@ func explainMissingKey(err error) error {
 	}
 	return &clierrors.APIError{
 		Message: apiErr.Message + " (no API key found; pass --api-key, set SERPAPI_KEY or run 'serpapi login')",
+		Status:  apiErr.Status,
+		Cause:   apiErr.Cause,
+	}
+}
+
+// explainBadParams points a 400 error at the live Markdown docs for the
+// requested engine so agents can look up required parameters without guessing.
+func explainBadParams(err error, engine string) error {
+	if engine == "" {
+		return err
+	}
+	var apiErr *clierrors.APIError
+	if !errors.As(err, &apiErr) || apiErr.Status != http.StatusBadRequest {
+		return err
+	}
+	return &clierrors.APIError{
+		Message: apiErr.Message + fmt.Sprintf(" (see parameters with 'serpapi docs %s')", engine),
 		Status:  apiErr.Status,
 		Cause:   apiErr.Cause,
 	}

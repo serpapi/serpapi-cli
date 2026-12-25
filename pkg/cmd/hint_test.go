@@ -40,7 +40,7 @@ func TestLargeResultHintListsTwelveKeysLargestFirst(t *testing.T) {
 	}
 	want := "Large result: 31 KB; top-level keys by size: k14 4 KB, k13 4 KB, k12 4 KB, k11 3 KB, k10 3 KB, " +
 		"k09 3 KB, k08 2 KB, k07 2 KB, k06 2 KB, k05 1 KB, k04 1 KB, k03 902 B and 3 more. " +
-		"To print only what you need, read the stored search for free: serpapi archive abc123 --jq '.KEY'"
+		"To print only what you need, read the stored search for free: serpapi archive abc123 --jq '.KEY' (or --md for Markdown)"
 	if got.Warning.Message != want {
 		t.Errorf("warning =\n%s\nwant\n%s", got.Warning.Message, want)
 	}

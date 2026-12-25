@@ -110,7 +110,7 @@ func warnRepeated(cmd *cobra.Command, parsed []params.Param) {
 }
 
 // archiveHint is the next step for a large stored search.
-func archiveHint(string) string { return "add --jq '.KEY'; reading the archive is free" }
+func archiveHint(string) string { return "add --jq '.KEY' or --md for Markdown; reading the archive is free" }
 
 // searchHint returns the next step for a large result of the search sent
 // with p: re-reading the stored search is free, and so is the same search
@@ -120,9 +120,12 @@ func searchHint(p map[string]string) func(id string) string {
 	return func(id string) string {
 		zeroTrace, noCache := apiBool(p, "zero_trace"), apiBool(p, "no_cache")
 		if id != "" && zeroTrace == paramOff {
-			return fmt.Sprintf("read the stored search for free: serpapi archive %s --jq '.KEY'", id)
+			return fmt.Sprintf("read the stored search for free: serpapi archive %s --jq '.KEY' (or --md for Markdown)", id)
 		}
 		hint := "repeat the command with --jq '.KEY'"
+		if !allPagesFlag {
+			hint += " (or --md for Markdown)"
+		}
 		switch {
 		case zeroTrace == paramOn:
 			hint += "; zero_trace=" + p["zero_trace"] + " stores nothing and makes the repeat a new, counted search"

@@ -32,6 +32,7 @@ var (
 	apiKeyFlag  string
 	fieldsFlag  string
 	jqFlag      string
+	mdFlag      bool
 	timeoutFlag string
 	debugFlag   bool
 
@@ -73,7 +74,11 @@ characters from results escaped, so a page cannot drive it; piped output keeps
 them. Keep results small:
   --fields "organic_results[].{title, link}"   server-side filter (search, extract, map, crawl)
   --jq ".organic_results[].link"                jq filter; strings print unquoted
-  output=md                                     Markdown instead of JSON
+  --md / output=md                              Markdown instead of JSON (50-90% fewer tokens)
+
+Discover any engine and its live parameters without guessing:
+  serpapi docs --search flights                 find matching engines
+  serpapi docs google_flights                   read live Markdown API docs (free, no key)
 
 Errors and warnings go to stderr as one JSON object per line:
   {"error":{"code":"api_error","message":"Invalid API key. ...","status":401}}
@@ -103,9 +108,10 @@ though it needs searches left this month and this hour, and has its own hourly
 limit. crawl counts one search per page it extracts.`,
 	Example: `  serpapi search engine=google q=coffee --fields "organic_results[0:3]"
   serpapi search engine=google coffee shops --jq ".organic_results[].link"
-  serpapi search engine=google q=coffee output=md
-  serpapi extract https://example.com output=md
+  serpapi search engine=google q=coffee --md
+  serpapi extract https://example.com --md
   serpapi crawl https://books.toscrape.com max_pages=5 --jq ".pages[].url"
+  serpapi docs google_flights
   serpapi locations q=Austin limit=3
   serpapi account --jq .total_searches_left`,
 	Version:       version.Version,
@@ -243,6 +249,7 @@ func init() {
 	pf.StringVar(&apiKeyFlag, "api-key", "", "SerpApi API key; prefer SERPAPI_KEY, since flags show up in ps and shell history")
 	pf.StringVar(&fieldsFlag, "fields", "", `search, extract, map and crawl only: server-side json_restrictor, e.g. "organic_results[].{title, link}"`)
 	pf.StringVar(&jqFlag, "jq", "", `jq filter applied to the JSON result, e.g. ".organic_results[].link"`)
+	pf.BoolVar(&mdFlag, "md", false, "return Markdown instead of JSON (shorthand for output=md; 50-90% fewer tokens)")
 	pf.StringVar(&timeoutFlag, "timeout", "", fmt.Sprintf(
 		"HTTP request timeout in seconds, such as 120, or a duration, such as 2m; 0 waits indefinitely (default %d, %d for a crawl; env SERPAPI_TIMEOUT)",
 		int(api.DefaultTimeout/time.Second), int(api.DefaultCrawlTimeout/time.Second)))
@@ -303,6 +310,12 @@ func validateGlobalFlags(cmd *cobra.Command, _ []string) error {
 	debugRequests = resolveDebug()
 	if fieldsFlag != "" && cmd != searchCmd && !isExtractCommand(cmd) {
 		return &clierrors.UsageError{Message: "--fields works only with search, extract, map and crawl; use --jq to filter " + cmd.Name() + " output"}
+	}
+	if mdFlag && cmd != searchCmd && !isExtractCommand(cmd) && cmd != archiveCmd {
+		return &clierrors.UsageError{Message: "--md works only with search, extract, map, crawl and archive"}
+	}
+	if mdFlag && jqFlag != "" {
+		return &clierrors.UsageError{Message: "--jq needs JSON, but --md returns Markdown"}
 	}
 	if jqFlag != "" {
 		if _, err := jq.Compile(jqFlag); err != nil {

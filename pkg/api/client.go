@@ -223,8 +223,8 @@ func (c *Client) networkError(endpoint string, query url.Values, err error) erro
 		const onSerpApi = " may still finish on SerpApi's side, count against your searches and be available in your search archive"
 		var message string
 		switch {
-		// An upload has no engine, search or archive entry to advise on.
-		case endpoint == "/image":
+		// Uploads and docs fetches have no engine, search or archive entry to advise on.
+		case endpoint == "/image" || endpoint == "/llms.txt" || strings.HasSuffix(endpoint, ".md"):
 			message = timedOut + ": " + retry(suggestedTimeout(c.http.Timeout))
 		case strings.EqualFold(query.Get("engine"), "extract") && strings.EqualFold(query.Get("mode"), "crawl"):
 			message = timedOut + ". A crawl extracts every page it visits, so it takes longer than one page: " +
@@ -452,4 +452,21 @@ func (c *Client) ArchiveRaw(ctx context.Context, id, output string) ([]byte, err
 
 func archivePath(id string) string {
 	return "/searches/" + url.PathEscape(id) + ".json"
+}
+
+// BaseURL returns the configured API host without a trailing slash.
+func (c *Client) BaseURL() string {
+	return c.baseURL
+}
+
+// DocsIndex retrieves SerpApi's live machine-readable API catalog (/llms.txt).
+// No API key is sent.
+func (c *Client) DocsIndex(ctx context.Context) ([]byte, error) {
+	return c.get(ctx, "/llms.txt", nil)
+}
+
+// DocsPage retrieves a single SerpApi Markdown documentation page (/<slug>.md).
+// No API key is sent.
+func (c *Client) DocsPage(ctx context.Context, slug string) ([]byte, error) {
+	return c.get(ctx, "/"+url.PathEscape(slug)+".md", nil)
 }

@@ -31,7 +31,9 @@ Your API key is at <https://serpapi.com/manage-api-key>. Without one, `search` s
 serpapi login                                    # check and save your API key
 serpapi search engine=google q=coffee            # JSON results
 serpapi search engine=google coffee --fields "organic_results[].{title, link}"
-serpapi search engine=google q=coffee output=md  # Markdown
+serpapi search engine=google q=coffee --md       # Markdown (50-90% fewer tokens)
+serpapi docs --search flights                    # discover engines live (free, no key)
+serpapi docs google_flights                      # read live Markdown API docs
 ```
 
 `serpapi --help` and each command's `--help` document parameters, errors and costs.
@@ -138,13 +140,24 @@ serpapi crawl https://books.toscrape.com max_pages=2 --fields 'pages[].{url,mark
 
 It counts one search per successfully extracted page, so the default `max_pages=10` can cost 10; cached and failed pages are free, and `search_metadata.credits_consumed` says what it cost. Without `--timeout` or `SERPAPI_TIMEOUT`, a crawl waits up to 300s instead of 60s, since one that times out can still finish and be charged; `timeout=` is the API's own per-page fetch limit in milliseconds.
 
+### docs
+
+Browse SerpApi's live API catalog from <https://serpapi.com/llms.txt> and read any engine's Markdown documentation (parameters, example request, response shape) directly in the terminal. Free, and needs no API key. The catalog is cached locally for 24 hours (`--refresh` bypasses the cache), so new engines appear automatically without updating the CLI. Catalog entries carry doc slugs, which can differ from the `engine=` parameter; check the authoritative `engine:` line in the YAML front matter of `serpapi docs <slug>`. Alias: `serpapi engines`.
+
+```bash
+serpapi docs --search flights               # find matching engines (JSON)
+serpapi docs --jq '.[].slug'                # list all engine doc slugs
+serpapi docs google_flights                 # read live Markdown docs
+serpapi docs extract                        # read Extract API docs
+```
+
 ### archive
 
-Fetches an earlier search by its `search_metadata.id`, for free. A search made with `async=true` has `search_metadata.status` `Queued` or `Processing` until it is `Success`, so poll. `output=` takes the same values as in search.
+Fetches an earlier search by its `search_metadata.id`, for free. A search made with `async=true` has `search_metadata.status` `Queued` or `Processing` until it is `Success`, so poll. `output=` (or `--md`) takes the same values as in search.
 
 ```bash
 serpapi archive 6a2b3c4d5e6f7a8b9c0d1e2f
-serpapi archive 6a2b3c4d5e6f7a8b9c0d1e2f output=md
+serpapi archive 6a2b3c4d5e6f7a8b9c0d1e2f --md
 ```
 
 ### locations
@@ -197,6 +210,7 @@ Prints the CLI version, as `--version` does.
 
 - `--jq <expr>`: [jq](https://jqlang.github.io/jq/manual/) filter applied to the JSON result, like `gh --jq`; strings print unquoted and `null` as an empty line, and results stream as they are produced. A filter that prints only `null` gets a warning listing the response's top-level keys. jq is built in, so nothing else needs installing. In bash and zsh, quote the expression with single quotes.
 - `--fields <expr>`: search, extract, map and crawl only; see [search](#search).
+- `--md`: shorthand for `output=md` on `search`, `extract`, `map`, `crawl`, and `archive`; returns LLM-optimized Markdown (50–90% fewer tokens than JSON). Cannot be combined with `--jq` or `--all-pages`.
 - `--api-key <key>`: API key. Prefer `SERPAPI_KEY`, since flags show up in `ps` and shell history.
 - `--timeout <seconds>`: HTTP request timeout in seconds, such as `120`, or a duration, such as `2m` (default `60`, `300` for a crawl; env `SERPAPI_TIMEOUT`). `0` waits indefinitely. Slow engines such as `google_ai_mode`, and searches with `no_cache=true`, can take longer than the default; raise it when a `network_error` says the request timed out, and add `--debug` to see which step stalled. A timed-out search may still finish on SerpApi's side, count against your searches and be available in your search archive.
   ```bash

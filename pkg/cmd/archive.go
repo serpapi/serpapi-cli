@@ -44,6 +44,12 @@ func runArchive(cmd *cobra.Command, args []string) error {
 		}
 		format = v
 	}
+	if mdFlag {
+		if len(args) == 2 && !strings.EqualFold(format, "md") {
+			return &clierrors.UsageError{Message: "Use either --md or output=" + format + ", not both"}
+		}
+		format = "md"
+	}
 	raw, err := checkOutput(format)
 	if err != nil {
 		return err

@@ -129,6 +129,9 @@ func runExtract(cmd *cobra.Command, args []string, mode string) error {
 	if err != nil {
 		return err
 	}
+	if err := applyMarkdownFlag(p); err != nil {
+		return err
+	}
 	raw := false
 	if o, ok := p["output"]; ok {
 		if raw, err = checkOutput(o); err != nil {
