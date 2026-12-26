@@ -110,7 +110,9 @@ func warnRepeated(cmd *cobra.Command, parsed []params.Param) {
 }
 
 // archiveHint is the next step for a large stored search.
-func archiveHint(string) string { return "add --jq '.KEY' or --md for Markdown; reading the archive is free" }
+func archiveHint(string) string {
+	return "add --jq '.KEY' or --md for Markdown; reading the archive is free"
+}
 
 // searchHint returns the next step for a large result of the search sent
 // with p: re-reading the stored search is free, and so is the same search
